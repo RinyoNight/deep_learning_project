@@ -1,0 +1,40 @@
+{
+  "rows": {
+    "comments": 1735,
+    "posts": 1000,
+    "users": 972
+  },
+  "comment_fields": {
+    "created_at": 1735,
+    "_id": 1735,
+    "ip_location": 1735,
+    "content": 1735,
+    "comment_user": 1735,
+    "root_comment_id": 1735,
+    "root_post_mblogid": 1735,
+    "likes_count": 1735,
+    "reply_comment": 487
+  },
+  "comment_author_fields": {
+    "_id": 1735,
+    "avatar_hd": 1735,
+    "nick_name": 1735,
+    "verified": 1735,
+    "description": 1735,
+    "followers_count": 1735,
+    "friends_count": 1735,
+    "statuses_count": 1735,
+    "gender": 1735,
+    "location": 1735,
+    "mbrank": 1735,
+    "mbtype": 1735,
+    "verified_type": 886,
+    "verified_reason": 886
+  },
+  "comments_without_text": 0,
+  "comments_without_id": 0,
+  "duplicate_comment_ids": 0,
+  "duplicate_trimmed_texts": 149,
+  "distinct_comment_authors": 1079,
+  "comments_matching_sampled_posts": 1735
+}

@@ -1,0 +1,60 @@
+{
+  "seed": 42,
+  "processing_by_label": {
+    "0": {
+      "input": 51878,
+      "duplicate_text": 283
+    },
+    "1": {
+      "input": 7254
+    }
+  },
+  "cleaned_by_label": {
+    "0": {
+      "count": 51595,
+      "min_chars": 70,
+      "median_chars": 418,
+      "mean_chars": 487.46,
+      "max_chars": 5303
+    },
+    "1": {
+      "count": 7254,
+      "min_chars": 11,
+      "median_chars": 318.0,
+      "mean_chars": 347.88,
+      "max_chars": 1270
+    }
+  },
+  "matched_by_label": {
+    "0": {
+      "count": 5827,
+      "min_chars": 70,
+      "median_chars": 365,
+      "mean_chars": 411.2,
+      "max_chars": 1094
+    },
+    "1": {
+      "count": 5827,
+      "min_chars": 74,
+      "median_chars": 363,
+      "mean_chars": 400.99,
+      "max_chars": 1270
+    }
+  },
+  "review_by_label": {
+    "0": 100,
+    "1": 100
+  },
+  "matched_by_domain": {
+    "健康": 1794,
+    "学习": 474,
+    "宠物": 330,
+    "心理": 1126,
+    "情感": 1438,
+    "旅行": 1506,
+    "穿搭": 1598,
+    "美食": 1844,
+    "职场": 1350,
+    "运动": 194
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "processing": {
+    "input": 1735,
+    "duplicate_text": 159
+  },
+  "unknown_label": {
+    "count": 1576,
+    "min_chars": 1,
+    "median_chars": 15.0,
+    "mean_chars": 32.64,
+    "max_chars": 296
+  }
+}
