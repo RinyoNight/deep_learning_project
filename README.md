@@ -2,6 +2,7 @@
 
 课程选题为「融合 Transformer 与文体特征的中文 AI 文本识别」。第一阶段先验证文本来源、清洗规则和训练数据的适用范围。当前使用 RedNote-Vibe 作为有标签的中文社媒笔记基准，保留 CommentR 作为待核验来源的微博短评论材料。B 站评论作为后续应用案例。
 
+- [12 月 5–7 日 P1 文体特征、统计图和 P4 复核结果](docs/p1-12-05-07.md)
 - [12 月 4 日 P1 交接与数据决策](docs/p1-12-04.md)
 - [CommentR 字段核验](outputs/commentr_inspection.json) · [清洗统计](outputs/commentr_cleaning.json)
 - [RedNote-Vibe 清洗及抽样统计](outputs/rednote_cleaning.json)
