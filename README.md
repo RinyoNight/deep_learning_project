@@ -1,24 +1,35 @@
-# deep_learning_project
+# 中文 AI 生成文本识别
 
-课程选题为「融合 Transformer 与文体特征的中文 AI 文本识别」。第一阶段先验证文本来源、清洗规则和训练数据的适用范围。当前使用 RedNote-Vibe 作为有标签的中文社媒笔记基准，保留 CommentR 作为待核验来源的微博短评论材料。B 站评论作为后续应用案例。
+本课程小组项目研究 Transformer 的语义表示和文体特征能否共同提升中文 AI 文本识别。当前实验使用 RedNote-Vibe 小红书笔记，按作者提供的文件来源取标签，`0` 表示人工撰写，`1` 表示模型生成。CommentR 微博样本用于待核验的短评论分析，B 站评论是后续应用案例。
 
-- [12 月 5–7 日 P1 文体特征、统计图和 P4 复核结果](docs/p1-12-05-07.md)
-- [12 月 4 日 P1 交接与数据决策](docs/p1-12-04.md)
-- [CommentR 字段核验](outputs/commentr_inspection.json) · [清洗统计](outputs/commentr_cleaning.json)
-- [RedNote-Vibe 清洗及抽样统计](outputs/rednote_cleaning.json)
+## 全组成果导航
 
-## 本地复现
+| 环节 | 目前可以在仓库里找到 |
+| --- | --- |
+| P1 · 数据与文体特征 | 字段核验、清洗和配平脚本，11,654 篇笔记的 18 项特征及探索性分析。[数据来源与清洗](docs/p1-12-04.md) · [特征与图表](docs/p1-12-05-07.md) |
+| P2 · 三条基线 | TF-IDF＋逻辑回归、文体 MLP、中文 BERT 的交接说明和原始验证、测试指标。全量 BERT 结果待补。[实验结果与复现状态](experiments/baselines/README.md) |
+| P3 · 模型比较 | 已备好与 P2 固定划分对接的 18 项特征提取器和命令。融合模型代码、权重和结果待交付。[融合实验的特征接口](docs/p1-12-05-07.md#给-p3-的最短操作步骤) |
+| P4 · 留样复核 | 人工、AI 各 100 篇的来源回查，以及 P4 写下的 13 条文体观察。[复核说明与记录](evaluation/p4-review/README.md) |
+| P5 · 汇报 | 现有汇报素材包括[数据概览图](outputs/p1-1207/pool.png)、[人工与 AI 文体分布图](outputs/p1-1207/review.png)和[基线结果](experiments/baselines/README.md#测试集结果)。最终课件待交付。 |
 
-在仓库根目录运行。Python 3.9+，数据脚本只用标准库。
+## 从原始数据生成 P1 特征
 
-1. 将三个 CommentR 样本 JSON 放入 `data/raw/CommentR/`。可从 [CommentR 作者样本目录](https://github.com/FDUDataNET/Comment-Robert/tree/main/sampled_data) 获取。
-2. 将 `training_set_human.jsonl` 和 `training_set_aigc.jsonl` 放入 `data/raw/RedNote-Vibe/`。使用 [作者的数据目录](https://drive.google.com/drive/folders/1T8JV-DmIo7SI8pBOPeuiQvXzFwe8ns--?usp=sharing)。
-3. 运行对应命令。Windows 上可将 `python` 换成 `py`。
+下载仓库后，在项目根目录运行。以下两条命令需要 Python 3.9+，使用标准库。
 
-```bash
-python src/inspect_data.py
-python src/preprocess.py commentr
-python src/preprocess.py rednote
-```
+1. 下载 `training_set_human.jsonl` 和 `training_set_aigc.jsonl`，放到项目内的 `data/raw/RedNote-Vibe/`。项目外层放在哪个磁盘都可以。[RedNote-Vibe 作者数据目录](https://drive.google.com/drive/folders/1T8JV-DmIo7SI8pBOPeuiQvXzFwe8ns--?usp=sharing)
+2. 清洗、配平、抽样并导出文体特征。
 
-脚本将汇总统计打印到终端，清洗结果写入 `data/cleaned/`。该目录及原始数据目录已加入 Git 忽略规则。仓库包含复现代码、汇总统计和引用链接。保留正文的数据及人工复核样本在本地生成和审阅，遮盖规则只能移除部分可识别信息。
+   ```bash
+   python src/preprocess.py rednote
+   python src/features.py data/cleaned/rednote_matched.jsonl data/processed/rednote_features.csv
+   ```
+
+`data/cleaned/` 里的 `rednote_matched.jsonl` 是配平候选池，`rednote_review.jsonl` 是 P4 留样。用 Windows 上的 Python 启动器时，把命令开头的 `python` 换成 `py`。仓库已提供数值版的[完整特征表](outputs/p1-1207/features.csv.gz)。
+
+要复现 CommentR 核验，把三个 `Sampled_*.json` 放到 `data/raw/CommentR/`，运行 `python src/inspect_data.py` 和 `python src/preprocess.py commentr`。[作者样本目录](https://github.com/FDUDataNET/Comment-Robert/tree/main/sampled_data) · [字段核验结果](outputs/commentr_inspection.json) · [清洗统计](outputs/commentr_cleaning.json)
+
+## 复现模型实验需要的文件
+
+P2 的原始指标和交接说明已归档。训练、预测代码及固定的训练、验证、测试文件仍在 P2 原交接包中，仓库内目前可独立复现到数据清洗和特征提取。正式的融合模型比较需要沿用 P2 的固定划分、训练规模和评价口径。[模型实验材料清单](experiments/baselines/README.md#训练与预测材料)
+
+RedNote-Vibe 派生特征与统计沿用原数据的 CC BY-NC 4.0 许可。论文与来源链接见[数据说明](docs/p1-12-04.md#来源)。
