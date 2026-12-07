@@ -1,0 +1,46 @@
+{
+  "split_version": "p1-v1",
+  "scikit_learn": "1.8.0",
+  "numpy": "2.3.5",
+  "feature_names": [
+    "n_chars",
+    "han_ratio",
+    "latin_ratio",
+    "digit_ratio",
+    "space_ratio",
+    "linebreaks_100",
+    "punct_ratio",
+    "commas_100",
+    "questions_100",
+    "exclaims_100",
+    "quotes_100",
+    "hashes_100",
+    "emoji_base_100",
+    "unique_ratio",
+    "adjacent_repeat_ratio",
+    "bigram_repeat_ratio",
+    "sentence_count",
+    "mean_sentence_chars"
+  ],
+  "styl_feat": "standardized with scaler fitted only on train",
+  "rows": {
+    "train": {
+      "1": 4009,
+      "0": 4007
+    },
+    "val": {
+      "0": 859,
+      "1": 859
+    },
+    "test": {
+      "0": 860,
+      "1": 858
+    }
+  },
+  "sha256": {
+    "train.jsonl": "bf28e226f5e6309143c3562dda58d9c1414530ffd3718a8a6cffb446f61c8a65",
+    "val.jsonl": "ad4dabe8f80c1b6bcfd318db80c9fee5d6748b611b4e39e619be617069a62b90",
+    "test.jsonl": "26ee450be5153efa5508ef77c59f464e3db5aac32998a9f982c2bd91241c410d",
+    "scaler.pkl": "9504ac9fcbcab1e6476fafc9b3f52b724cae43f134defd14cfcb1f82b74b188f"
+  }
+}
