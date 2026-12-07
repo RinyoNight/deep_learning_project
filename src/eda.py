@@ -3,9 +3,7 @@ import argparse
 from pathlib import Path
 import json
 
-import matplotlib
-matplotlib.use("Agg")
-from matplotlib import font_manager, pyplot as plt
+from chart_style import COLORS, NAMES, STYLES, configure, grid, heading, legend, plt, save
 import numpy as np
 import pandas as pd
 
@@ -22,7 +20,8 @@ def read_metadata(path):
     return pd.DataFrame(records)
 
 
-def describe(pool, sample, matrix, out):
+def describe(pool, sample, matrix, out, font=None):
+    configure(font)
     out.mkdir(parents=True, exist_ok=True)
     metadata = read_metadata(pool)
     review = read_metadata(sample)
@@ -37,6 +36,8 @@ def describe(pool, sample, matrix, out):
     heldout = review.merge(data, on=["sample_id", "label", "domain"], how="left", validate="1:1", indicator=True)
     if not (heldout.pop("_merge") == "both").all():
         raise ValueError("Review sample does not match the pool")
+    if set(heldout.label) != {0, 1}:
+        raise ValueError("Review sample must include human and AI notes")
     records = []
     for label, group in heldout.groupby("label"):
         for key in FEATURES:
@@ -54,46 +55,50 @@ def describe(pool, sample, matrix, out):
 
 
 def draw_figures(data, heldout, domains, out):
-    fonts = ["Noto Sans CJK JP", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei"]
-    installed = {font.name for font in font_manager.fontManager.ttflist}
-    plt.rcParams["font.family"] = next((name for name in fonts if name in installed), "sans-serif")
-    plt.rcParams["axes.unicode_minus"] = False
-    plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 11,
-                         "axes.edgecolor": "#bac4ce", "axes.labelcolor": "#283849", "text.color": "#162e40"})
-    colors = ["#007369", "#b64a25"]
-    names = ["人工", "AI"]
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(10.5, 4.9), layout="constrained")
-    bins = np.arange(0, data.n_chars.max() + 51, 50)
-    for label, group in data.groupby("label"):
-        ax.hist(group.n_chars, bins=bins, histtype="step", linewidth=2, label=names[label], color=colors[label])
-    ax.set(title="正文长度分布", xlabel="特征口径字符数 · 每组距 50", ylabel="笔记数")
-    ax.legend(frameon=False)
-    y = np.arange(len(domains))
-    for label, column in [(0,"human"),(1,"ai")]:
-        bx.barh(y + (label - .5)*.38, domains[column], height=.35, color=colors[label], label=names[label])
-    bx.set(yticks=y, yticklabels=domains.index, title="各领域配平后的数量", xlabel="每类笔记数")
-    bx.legend(frameon=False)
-    fig.suptitle(f"RedNote-Vibe 候选池   /   {len(data):,} 篇笔记", fontsize=17, fontweight="bold")
-    fig.savefig(out / "pool.png", dpi=165)
-    plt.close(fig)
-    fig, axes = plt.subplots(2, 2, figsize=(9.8, 7), layout="constrained")
-    for ax, (key, title) in zip(axes.flat, [("n_chars","正文字数（字符）"), ("punct_ratio","标点占比（%）"),
-                                            ("linebreaks_100","每百字符换行数"), ("emoji_base_100","每百字符图形符号数（近似）")]):
-        for label, group in heldout.groupby("label"):
-            vals = np.sort(group[key].to_numpy() * (100 if key == "punct_ratio" else 1))
-            ax.step(np.r_[0, vals], np.arange(len(vals)+1)/len(vals)*100, where="post",
-                    lw=2.2, color=colors[label], label=f"{names[label]} · {len(vals)} 篇")
-        ax.set(xlabel=title, ylabel="累计占比（%）", ylim=(-2, 104), xlim=(0,None))
-        ax.grid(axis="y", alpha=.18)
-    axes.flat[0].legend(frameon=False, loc="lower right")
-    fig.suptitle(f"P4 独立留样的文体分布   /   {len(heldout)} 篇笔记", fontsize=17, fontweight="bold")
-    fig.savefig(out / "review.png", dpi=165)
-    plt.close(fig)
+    fig, (lengths, topics) = plt.subplots(1, 2, figsize=(11, 5.4), width_ratios=(1.25, 1))
+    fig.subplots_adjust(left=.085, right=.965, bottom=.14, top=.68, wspace=.31)
+    heading(fig, "初步配平后的样本", f"{len(data):,} 篇笔记，覆盖 {len(domains)} 个主题。")
+    legend(fig)
+    for k, group in data.groupby("label"):
+        values = np.sort(group.n_chars)
+        lengths.step(np.r_[0, values], np.arange(len(values)+1)/len(values)*100,
+                     where="post", color=COLORS[k], ls=STYLES[k], lw=2)
+    lengths.set_title("正文长度的累计分布")
+    lengths.set(xlabel="特征计算长度（字符）", ylabel="累计占比（%）", xlim=(0, None), ylim=(0, 102))
+    grid(lengths)
+    totals = domains.sum(axis=1).sort_values()
+    bars = topics.barh(totals.index, totals, color="#708499", height=.60)
+    topics.bar_label(bars, fmt="%d", padding=4, fontsize=9)
+    topics.set_title("各主题篇数（两类合计）")
+    topics.set(xlabel="篇数", xlim=(0, max(totals)*1.22))
+    grid(topics, "x")
+    save(fig, out / "pool.png")
+
+    fig, axes = plt.subplots(2, 2, figsize=(10.1, 6.5))
+    fig.subplots_adjust(left=.09, right=.98, top=.73, bottom=.11, hspace=.82, wspace=.30)
+    heading(fig, "复核样本的四项文体指标", f"共 {len(heldout)} 篇。点为中位数，线段为中间 50% 的范围。")
+    for ax, (key, title, unit, scale) in zip(axes.flat, [
+        ("n_chars", "正文长度", "字符", 1), ("punct_ratio", "标点占比", "%", 100),
+        ("linebreaks_100", "换行频率", "次 / 百字符", 1),
+        ("emoji_base_100", "图形符号频率", "个 / 百字符", 1),
+    ]):
+        xmax = 0
+        for k, group in heldout.groupby("label"):
+            low, middle, high = group[key].quantile([.25,.5,.75]).to_numpy() * scale
+            ax.hlines(1-k, low, high, color=COLORS[k], lw=4)
+            ax.scatter(middle, 1-k, s=66, color=COLORS[k], edgecolor="white", zorder=3)
+            xmax = max(xmax, high)
+        ax.set_title(title)
+        ax.set(yticks=[1, 0], yticklabels=[NAMES[0], NAMES[1]], ylim=(-.6,1.6),
+               xlim=(-.025*max(1,xmax), 1.10*max(1,xmax)), xlabel=unit)
+        grid(ax, "x")
+    save(fig, out / "review.png")
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     for arg in ("pool", "sample", "matrix", "out"):
         cli.add_argument(arg, type=Path)
+    cli.add_argument("--font", type=Path)
     args = cli.parse_args()
-    describe(args.pool, args.sample, args.matrix, args.out)
+    describe(args.pool, args.sample, args.matrix, args.out, args.font)

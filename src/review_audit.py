@@ -9,7 +9,8 @@ from preprocess import clean_text
 
 
 def verify(workbook, sample, raw_dir):
-    expected = [json.loads(line) for line in sample.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+    with sample.open(encoding="utf-8-sig") as file:
+        expected = [json.loads(line) for line in file if line.strip()]
     book = load_workbook(workbook, read_only=True, data_only=True)
     try:
         review = [json.loads(r[0]) for r in book["Sheet1"].values]
@@ -33,7 +34,7 @@ def verify(workbook, sample, raw_dir):
             for line_no, line in enumerate(f, 1):
                 if line_no in wanted:
                     raw = json.loads(line)
-                    evidence[(name, line_no)] = (label, clean_text(raw[field]), raw["domain"].strip())
+                    evidence[(name, line_no)] = (label, clean_text(raw.get(field) or raw.get("note_content")), raw["domain"].strip())
     records = []
     for i, row in enumerate(review, 1):
         ref = sample_by_id[row["sample_id"]]
@@ -59,3 +60,7 @@ if __name__ == "__main__":
         writer = csv.DictWriter(f, records[0].keys())
         writer.writeheader()
         writer.writerows(records)
+    mismatches = [r["sheet1_row"] for r in records if not (r["matches_p1"] and r["matches_source"])]
+    if mismatches:
+        raise SystemExit(f"复核记录有差异，请查看 CSV 中的工作簿行号 {mismatches}")
+    print(f"核对通过，共 {len(records)} 条。")

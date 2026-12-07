@@ -118,4 +118,4 @@ if __name__ == "__main__":
     cli.add_argument("source", type=Path, help="JSONL with sample_id and text, e.g. P2 data/train.jsonl")
     cli.add_argument("output", type=Path, help="CSV or .csv.gz")
     args = cli.parse_args()
-    print(f"{export(args.source, args.output)} rows · {len(FEATURE_NAMES)} features")
+    print(f"{export(args.source, args.output)} rows, {len(FEATURE_NAMES)} features")

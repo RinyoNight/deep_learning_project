@@ -1,120 +1,100 @@
-"""Draw the three figures for the P5 handoff from the frozen data."""
+"""Draw and package the figures for the frozen RedNote-Vibe split."""
 import argparse
 from collections import Counter
-import json
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
-import matplotlib
-matplotlib.use("Agg")
-from matplotlib import font_manager, pyplot as plt
-from matplotlib.ticker import PercentFormatter
 import numpy as np
 from scipy.stats import gaussian_kde
-
+from chart_style import COLORS, NAMES, STYLES, configure, grid, heading, legend, plt, save
+from matplotlib.ticker import PercentFormatter
 from features import extract_features
+from freeze_data import PARTS, read_rows
 
-
-COLORS = {0: "#216761", 1: "#A9472E"}
-LABELS = {0: "人工", 1: "AI 生成"}
-
-
-def read_splits(directory):
-    result = {}
-    for part in ("train", "val", "test"):
-        with (directory / f"{part}.jsonl").open(encoding="utf-8") as file:
-            result[part] = [json.loads(line) for line in file if line.strip()]
-    return result
-
-
-def configure(font):
-    if font:
-        font_manager.fontManager.addfont(font)
-        family = font_manager.FontProperties(fname=font).get_name()
-    else:
-        available = {entry.name for entry in font_manager.fontManager.ttflist}
-        preferred = ("Noto Sans CJK SC", "Noto Sans CJK JP", "Microsoft YaHei", "PingFang SC", "SimHei")
-        family = next((name for name in preferred if name in available), None)
-        if family is None:
-            raise RuntimeError("安装中文字体，或用 --font 指定字体文件")
-    plt.rcParams.update({
-        "font.family": family, "font.size": 12, "axes.spines.right": False,
-        "axes.spines.top": False, "axes.edgecolor": "#C0C8C7", "axes.grid": False,
-        "axes.labelcolor": "#24322F", "text.color": "#152724", "axes.unicode_minus": False,
-        "figure.facecolor": "white", "axes.facecolor": "white",
-    })
-
-
-def grid(ax):
-    ax.grid(axis="y", alpha=.16, color="#536460")
-    ax.set_axisbelow(True)
-
-
-def save(fig, path):
-    fig.savefig(path, dpi=180, facecolor="white")
-    plt.close(fig)
+FIGURES = ("01-lengths.png", "02-labels.png", "03-stylometry-kde.png")
 
 
 def draw_lengths(rows, out):
-    groups = {label: [len(row["text"]) for row in rows if row["label"] == label] for label in LABELS}
+    groups = {k: np.array([len(r["text"]) for r in rows if r["label"] == k]) for k in NAMES}
     bins = np.arange(0, max(max(group) for group in groups.values()) + 51, 50)
-    fig, ax = plt.subplots(figsize=(8.3, 4.7), layout="constrained")
-    ax.set_title(f"正文长度分布 · 全部 {len(rows):,} 篇", loc="left", fontsize=17, pad=12)
-    for label, values in groups.items():
-        weights = np.full(len(values), 1 / len(values))
-        ax.hist(values, bins=bins, weights=weights, histtype="step", lw=2.2, color=COLORS[label],
-                label=f"{LABELS[label]}（中位数 {np.median(values):.0f}）")
-    ax.set(xlabel="清洗后正文字符数（每组距 50 字符）", ylabel="该长度区间占本类比例", xlim=(0, bins[-1]))
-    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-    ax.legend(loc="upper right", frameon=False)
-    grid(ax)
-    save(fig, out / "01-lengths.png")
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.7), sharex=True, sharey=True)
+    fig.subplots_adjust(left=.085, right=.975, top=.64, bottom=.16, wspace=.10)
+    heading(fig, "笔记正文有多长？", f"完整划分共 {len(rows):,} 篇，每 50 个字符分一组。")
+    for (label, values), ax in zip(groups.items(), axes):
+        counts, _ = np.histogram(values, bins)
+        ax.stairs(counts / len(values), bins, fill=True, color=COLORS[label], alpha=.82)
+        ax.set_title(f"{NAMES[label]}   中位数 {np.median(values):.0f} 字符")
+        ax.set(xlabel="正文长度（字符）", xlim=(0, bins[-1]))
+        ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        grid(ax)
+    axes[0].set_ylabel("本类笔记占比")
+    save(fig, out / FIGURES[0])
 
 
 def draw_labels(rows, out):
-    count = Counter(row["label"] for row in rows)
-    fig, (ax, info) = plt.subplots(1, 2, figsize=(7.7, 4.1), gridspec_kw={"width_ratios": (1.15, 1)},
-                                  layout="constrained")
-    fig.suptitle(f"来源标签占比 · 全部 {len(rows):,} 篇", fontsize=17, fontweight="medium")
-    wedges, _ = ax.pie([count[label] for label in LABELS], startangle=90, counterclock=False,
-                       colors=list(COLORS.values()), wedgeprops={"linewidth": 2.2, "edgecolor": "white"})
-    info.axis("off")
-    titles = [f"{LABELS[label]} · {count[label]:,} 篇（{count[label] / len(rows):.1%}）" for label in LABELS]
-    info.legend(wedges, titles, loc="center left", frameon=False, labelspacing=1.4, borderaxespad=0)
-    save(fig, out / "02-labels.png")
+    counts = Counter(row["label"] for row in rows)
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    fig.subplots_adjust(left=.06, right=.50, bottom=.06, top=.72)
+    heading(fig, "两类笔记各有多少？", "统计范围为训练集、验证集和测试集。")
+    ax.pie([counts[k] for k in NAMES], startangle=90, counterclock=False,
+           colors=list(COLORS.values()), wedgeprops={"width": .36, "linewidth": 2, "edgecolor": "white"})
+    ax.text(0, .09, f"{len(rows):,}", ha="center", va="center", fontsize=17, weight="bold")
+    ax.text(0, -.17, "总篇数", ha="center", va="center", fontsize=10)
+    for k, y in [(0, .53), (1, .32)]:
+        fig.text(.55, y, NAMES[k], color=COLORS[k], fontsize=13, weight="bold")
+        fig.text(.55, y-.07, f"{counts[k]:,} 篇，占 {counts[k]/len(rows):.1%}", fontsize=12)
+    save(fig, out / FIGURES[1])
 
 
 def draw_kde(train, out):
-    groups = {label: [extract_features(row["text"]) for row in train if row["label"] == label] for label in LABELS}
-    fig, axes = plt.subplots(1, 2, figsize=(9.4, 4.5), layout="constrained")
-    for ax, (feature, title) in zip(axes, [("punct_ratio", "标点占比（%）"),
-                                            ("bigram_repeat_ratio", "相邻字符二元组重复占比（%）")]):
-        values = {label: np.array([vector[feature] * 100 for vector in group]) for label, group in groups.items()}
-        densities = {label: gaussian_kde(group) for label, group in values.items()}
-        right = max(group.max() + 3 * np.sqrt(densities[label].covariance[0, 0])
-                    for label, group in values.items())
-        xs = np.linspace(0, min(100, right), 400)
-        for label, density in densities.items():
-            # Reflect at the percentage bounds so no density is drawn outside the feasible interval.
-            ys = density(xs) + density(-xs) + density(200 - xs)
-            ax.plot(xs, ys, lw=2.15, color=COLORS[label], label=LABELS[label])
-        ax.set(xlabel=title, ylabel="概率密度", xlim=(0, xs[-1]), ylim=(0, None))
+    by_label = {k: [extract_features(r["text"]) for r in train if r["label"] == k] for k in NAMES}
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.8))
+    fig.subplots_adjust(left=.09, right=.975, top=.64, bottom=.16, wspace=.30)
+    heading(fig, "标点与重复表达", f"训练集 {len(train):,} 篇。曲线表示各类笔记的核密度估计。")
+    legend(fig)
+    for ax, (key, name) in zip(axes, [("punct_ratio", "标点字符占比"), ("bigram_repeat_ratio", "重复二元组占比")]):
+        groups = {k: np.array([r[key] * 100 for r in rows]) for k, rows in by_label.items()}
+        right = min(100, max(max(vals) for vals in groups.values()) + 5)
+        xs = np.linspace(0, right, 512)
+        for k, vals in groups.items():
+            if len(np.unique(vals)) < 2:
+                ax.axvline(vals[0], color=COLORS[k], ls=STYLES[k])
+                continue
+            kde = gaussian_kde(vals)
+            # Percentages have hard bounds. Reflect the kernels at both ends.
+            ys = kde(xs) + kde(-xs) + kde(200-xs)
+            ax.plot(xs, ys, lw=2.2, color=COLORS[k], ls=STYLES[k])
+        ax.set_title(name)
+        ax.set(xlabel="占比（%）", xlim=(0, right), ylim=(0, None), ylabel="概率密度")
         grid(ax)
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside upper right", frameon=False, ncols=2)
-    fig.suptitle(f"文体特征 KDE · 训练集 {len(train):,} 篇", fontsize=17)
-    save(fig, out / "03-stylometry-kde.png")
+    save(fig, out / FIGURES[2])
+
+
+def package(out, rows, train):
+    counts = Counter(row["label"] for row in rows)
+    captions = (
+        "# RedNote-Vibe 数据图\n\n"
+        f"1. 正文长度分布。统计全部 {len(rows):,} 篇笔记，各长度区间占比在各自类别内计算。\n"
+        f"2. 来源标签占比。人工 {counts[0]:,} 篇，AI {counts[1]:,} 篇。类别比例受配平步骤影响。\n"
+        f"3. 标点与重复表达。仅使用训练集 {len(train):,} 篇。二元组指正文中相邻的两个非空白字符。\n"
+    )
+    with ZipFile(out / "P5-eda-p1-v1.zip", "w", ZIP_DEFLATED) as archive:
+        for filename in FIGURES:
+            archive.write(out / filename, filename)
+        archive.writestr("图注.md", captions)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("data_dir", type=Path)
-    parser.add_argument("output_dir", type=Path)
-    parser.add_argument("--font", type=Path)
-    args = parser.parse_args()
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("data_dir", type=Path)
+    cli.add_argument("output_dir", type=Path)
+    cli.add_argument("--font", type=Path)
+    args = cli.parse_args()
     configure(args.font)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    splits = read_splits(args.data_dir)
-    rows = [row for part in splits.values() for row in part]
+    parts = {part: read_rows(args.data_dir / f"{part}.jsonl") for part in PARTS}
+    rows = [row for group in parts.values() for row in group]
     draw_lengths(rows, args.output_dir)
     draw_labels(rows, args.output_dir)
-    draw_kde(splits["train"], args.output_dir)
+    draw_kde(parts["train"], args.output_dir)
+    package(args.output_dir, rows, parts["train"])

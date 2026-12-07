@@ -1,8 +1,8 @@
-# P1 数据与图表交接 · p1-v1
+# p1-v1 数据和汇报用图
 
 ## P2 数据包
 
-在仓库根目录用 Python 3.12 执行。先按项目首页把两份 RedNote-Vibe 文件放到 `data/raw/RedNote-Vibe/`。
+在仓库根目录运行以下命令。使用 Python 3.12，原始数据的文件名和放置位置见[首页](../../README.md)。
 
 ```bash
 python -m pip install -r requirements-data.txt
@@ -11,23 +11,32 @@ python src/freeze_data.py
 python src/verify_frozen_data.py data/processed/p1-v1
 ```
 
-目录 `data/processed/p1-v1/` 会生成 `train.jsonl`、`val.jsonl`、`test.jsonl`、`scaler.pkl` 和 `metadata.json`。包含正文的 JSONL 在本地生成。GitHub 提供固定划分、脚本、标准化器和本次生成文件的参考校验信息。[划分清单](../../data/splits/p1-v1.json) · [scaler.pkl](scaler.pkl) · [字段顺序及文件校验值](metadata.json)
+`data/processed/p1-v1/` 下会出现三个 JSONL、`metadata.json` 和 `scaler.pkl`。读第一条训练样本，可以这样检查字段和向量长度。
 
-P2 接入时只需读取 `text`、`label`、`styl_feat`。批量读入后文体张量形状为 `(样本数, 18)`，可以按模型需要转成 float32。该列已经标准化。自己导出的特征可使用本版的 scaler 转换一次。使用已有 10 维 MLP 权重时需要它对应的 10 项提取器与原标准化器。
+```python
+import json
+from pathlib import Path
 
-本次已用本地加载验收脚本检查三个集合的字段、行数、重复和留样隔离，按正文重算 18 维特征，核对训练集拟合的均值和尺度，并跑通 scikit-learn 分类器的训练与验证集读取。P2 个人环境的接入结果待其确认。旧基线与 `p1-v1` 的划分文件应配套记录。[数据来源、清洗和划分说明](../../docs/data.md)
+with Path("data/processed/p1-v1/train.jsonl").open(encoding="utf-8") as file:
+    row = json.loads(next(file))
+print(row["label"], len(row["styl_feat"]))
+```
+
+第二个数应为 18。训练直接读取 `styl_feat`，这列已经标准化。单条新正文要先清洗、提取相同顺序的特征，再调用本版 scaler 的 `transform`。[18 项特征说明](../../docs/p1-12-05-07.md)、[标准化器](scaler.pkl)
+
+验收脚本会逐行比对已发布划分对应的正文、标签和顺序，检查三个集合之间以及与 P4 留样之间的重复，再重算特征和训练集的标准化参数。最后用一个 CPU 分类器试读数据。预期输出为训练 8,016 条、验证 1,718 条、测试 1,718 条。P2 的本地接入仍由本人确认。[固定清单](../../data/splits/p1-v1.json)、[校验值](metadata.json)
 
 ## P5 图表包
 
 [下载三张 PNG 和图注](P5-eda-p1-v1.zip)
 
-| 图 | 汇报口径 |
+| 图 | 可以在汇报里讲什么 |
 | --- | --- |
-| [正文长度分布](01-lengths.png) | 全部 11,452 篇。按 50 字符分组，纵轴为各长度区间占各自来源类别的比例。清洗后的正文长度中位数分别为人工 365、AI 364 字符。 |
-| [来源标签占比](02-labels.png) | 人工与生成各 5,726 篇。两类各占 50% 来自配平步骤。 |
-| [文体特征 KDE](03-stylometry-kde.png) | 仅使用 8,016 篇训练笔记。标点占比与字符二元组重复占比的两组曲线有重叠。横轴为原始比例换算成的百分数，纵轴为概率密度。 |
+| [正文长度](01-lengths.png) | 冻结版里，人工笔记的正文长度中位数为 365 字符，AI 笔记为 364。两张小图共用纵轴，区间占比按各自类别计算。 |
+| [标签占比](02-labels.png) | 人工、AI 各 5,726 篇，正好各占一半。这个比例来自抽样设计。 |
+| [文体特征核密度曲线](03-stylometry-kde.png) | 只看训练集的 8,016 篇。左图是标点，右图是重复二元组。横轴为占比，纵轴为概率密度。两组曲线重叠的范围里，两类文章都有。 |
 
-图表用 Python 的 Matplotlib 和 SciPy 绘制。复现命令如下。若系统缺少已识别的中文字体，可用 `--font` 指定字体文件。
+重新绘图时运行下面的命令。脚本会一起更新 ZIP 里的图片和图注。需要指定中文字体时可加 `--font 字体文件路径`。
 
 ```bash
 python src/plot_final_eda.py data/processed/p1-v1 outputs/p1-final

@@ -56,6 +56,15 @@ def content_sha(rows):
     return digest.hexdigest()
 
 
+def split_content_sha(rows):
+    """Identify ordered texts and labels independently of floating-point feature output."""
+    digest = sha256()
+    for row in rows:
+        record = json.dumps([row["text"], row["label"]], ensure_ascii=False, separators=(",", ":"))
+        digest.update((record + "\n").encode("utf-8"))
+    return digest.hexdigest()
+
+
 def propose_split(rows):
     ids = sorted(rows)
     strata = {key: (rows[key]["label"], rows[key]["domain"]) for key in ids}
@@ -97,6 +106,7 @@ def freeze(rows, manifest, output):
         "feature_names": list(FEATURE_NAMES),
         "styl_feat": "standardized with scaler fitted only on train",
         "rows": {part: dict(Counter(row["label"] for row in data[part])) for part in PARTS},
+        "split_content_sha256": {part: split_content_sha(data[part]) for part in PARTS},
         "sha256": {
             name: sha256((output / name).read_bytes()).hexdigest()
             for name in [*(f"{part}.jsonl" for part in PARTS), "scaler.pkl"]
